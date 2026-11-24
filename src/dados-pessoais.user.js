@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dados pessoais — borrar na tela
 // @namespace    raschagas/userscripts
-// @version      2.1.0
+// @version      2.1.1
 // @description  Borra nomes, documentos (CPF, RG, CNH, título, PIS, passaporte), telefones, e-mails, endereços, placas, Pix, boletos, valores, contas e anexos sensíveis na tela; nos mensageiros borra o nome das conversas, os telefones e as prévias, deixando legível quem enviou. Começa desligado; Alt+Shift+P liga e desliga. Não altera a página: desenha o borrão por cima.
 // @match        https://mail.google.com/*
 // @match        https://contacts.google.com/*
@@ -519,11 +519,13 @@
 
   // ---------- estado ----------
   let on = false, ranges = [], els = [], obs = null, layer = null, ctl = null, badge = null, gear = null, panel = null, blurAd = null,
-    raf = 0, timer = 0, firstDirty = 0, hoverIdx = -1, painted = [];
+    raf = 0, dirty = false, hoverIdx = -1, painted = [];
   const ours = n => !!n && [layer, ctl, panel].some(x => x && x.contains(n));
   const excluded = () => !!location.hostname && (get('excluir', '') || '').split(',').filter(Boolean).includes(location.hostname);
 
   function collect() {
+    dirty = false;
+    hoverIdx = -1;
     const t0 = performance.now(), out = [], boxes = new Set(), fileHosts = [];
     const root = document.body || document.documentElement;
     flags = new Map();
@@ -638,6 +640,7 @@
   }
   function paint() {
     raf = 0; if (!on) return;
+    if (dirty) collect();
     const t0 = performance.now();
     const boxes = [], cache = new Map(), styles = new Map();
     const vw = innerWidth, vh = innerHeight;
@@ -669,14 +672,11 @@
     layer.dataset.paintMs = (performance.now() - t0).toFixed(1); // medição para os testes
   }
   const schedule = () => { if (on && !raf) raf = requestAnimationFrame(paint); };
-  // Debounce de 250 ms, mas com espera máxima de 1 s: app que re-renderiza sem parar ainda é revarrido.
-  const run = () => { clearTimeout(timer); timer = 0; firstDirty = 0; collect(); schedule(); };
-  const rescan = () => {
-    const now = performance.now();
-    if (!firstDirty) firstDirty = now;
-    clearTimeout(timer);
-    timer = setTimeout(run, Math.max(0, Math.min(250, firstDirty + 1000 - now)));
-  };
+  function onScroll() {
+    hoverIdx = -1;
+    painted = [];
+    schedule();
+  }
   function onMove(e) {
     let k = -1;
     for (const [l, t, r, b, key] of painted) if (e.clientX >= l && e.clientX <= r && e.clientY >= t && e.clientY <= b) { k = key; break; }
@@ -787,17 +787,17 @@
     ctl.append(badge, gear);
     document.documentElement.append(st, layer, ctl);
     collect(); schedule();
-    obs = new MutationObserver(muts => { if (muts.some(m => !ours(m.target))) rescan(); });
+    obs = new MutationObserver(muts => { if (muts.some(m => !ours(m.target))) { dirty = true; schedule(); } });
     // No <html>: sobrevive à troca do <body> por apps que remontam a página.
     obs.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-    addEventListener('scroll', schedule, { capture: true, passive: true });
+    addEventListener('scroll', onScroll, { capture: true, passive: true });
     addEventListener('resize', schedule, { passive: true });
     addEventListener('mousemove', onMove, { passive: true });
   }
   function disable() {
     if (!on) return; on = false;
-    obs && obs.disconnect(); obs = null; clearTimeout(timer); timer = 0; firstDirty = 0; painted = [];
-    removeEventListener('scroll', schedule, { capture: true }); removeEventListener('resize', schedule); removeEventListener('mousemove', onMove);
+    obs && obs.disconnect(); obs = null; cancelAnimationFrame(raf); raf = 0; dirty = false; painted = [];
+    removeEventListener('scroll', onScroll, { capture: true }); removeEventListener('resize', schedule); removeEventListener('mousemove', onMove);
     closePanel(false); layer && layer.remove(); ctl && ctl.remove(); layer = ctl = badge = gear = blurAd = null;
     document.getElementById('pv-style')?.remove(); ranges = []; els = [];
   }

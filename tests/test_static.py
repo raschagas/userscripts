@@ -22,7 +22,7 @@ VERSOES = {
     "amazon-links.user.js": "1.0.0",
 
     "cookies-aceitar.user.js": "1.1.0",
-    "dados-pessoais.user.js": "2.1.0",
+    "dados-pessoais.user.js": "2.1.1",
     "georritmo-links.user.js": "1.0.0",
     "musica-links.user.js": "1.0.0",
     "navidrome-letras.user.js": "1.0.1",

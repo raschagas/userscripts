@@ -121,7 +121,7 @@ Menu: **Abrir ajustes do filtro** · **Desligar/ligar neste site**.
 
 ## Dados pessoais (`dados-pessoais.user.js`)
 
-Versão 2.1.0. Um só script, com um adaptador por app sobre o mesmo motor (mesmo atalho, mesmo
+Versão 2.1.1. Rolar cancela a revelação por hover. Linhas recriadas pelo app são detectadas na próxima pintura. Um só script, com um adaptador por app sobre o mesmo motor (mesmo atalho, mesmo
 estado). Desenha caixas com desfoque **por cima** da página — não altera nem envolve o texto, então
 funciona em apps reativos. Não borra campos editáveis (a caixa de escrever fica intocada) nem `svg`,
 respeita painéis com rolagem e o que está coberto por menus. Na dúvida, borra a mais: deixar escapar é

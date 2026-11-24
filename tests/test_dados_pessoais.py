@@ -594,3 +594,31 @@ def test_modos_na_lista_do_chatwoot(make_ctx):
         assert cov(page, "#wh") and cov(page, "#wcn"), ("cabeçalho e painel do contato seguem cobertos", modo)
         assert cov(page, "#wp2") is (modo == "previa"), modo
         assert cov(page, "#wpx", "fulano@exemplo.invalid"), ("e-mail na prévia sempre", modo)
+
+
+def test_scroll_cancels_hover_reveal(make_ctx):
+    page = load(make_ctx, "pii.html", "https://outlook.live.com/mail/0/")
+    inject(page, S)
+    toggle(page)
+    page.evaluate("document.body.style.minHeight = '250vh'")
+    b = page.evaluate(BOXES)[0]
+    page.mouse.move((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+    page.wait_for_selector("#pv-layer .rv", state="attached")
+    page.evaluate("window.scrollBy(0, 8)")
+    page.wait_for_selector("#pv-layer .rv", state="detached", timeout=1500)
+
+
+def test_recycled_row_covered_on_next_paint(make_ctx):
+    page = load(make_ctx, "react-stress.html", "https://teams.microsoft.com/v2/")
+    inject(page, S)
+    toggle(page)
+    for offset in (160, 0):
+        page.evaluate("""async offset => {
+          const list = document.querySelector('#list');
+          list.scrollTop = offset;
+          const row = list.children[offset ? 4 : 0];
+          row.innerHTML = '<b id="recycled">Beltrana Siqueira</b>';
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }""", offset)
+        assert page.evaluate(COVERED, "#recycled")
+        page.evaluate("document.querySelector('#recycled').removeAttribute('id')")
