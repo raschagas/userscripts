@@ -519,11 +519,12 @@
 
   // ---------- estado ----------
   let on = false, ranges = [], els = [], obs = null, layer = null, ctl = null, badge = null, gear = null, panel = null, blurAd = null,
-    raf = 0, dirty = false, hoverIdx = -1, painted = [];
+    raf = 0, dirty = false, rescanTimer = 0, lastScroll = -Infinity, hoverIdx = -1, painted = [];
   const ours = n => !!n && [layer, ctl, panel].some(x => x && x.contains(n));
   const excluded = () => !!location.hostname && (get('excluir', '') || '').split(',').filter(Boolean).includes(location.hostname);
 
   function collect() {
+    clearTimeout(rescanTimer); rescanTimer = 0;
     dirty = false;
     hoverIdx = -1;
     const t0 = performance.now(), out = [], boxes = new Set(), fileHosts = [];
@@ -673,6 +674,8 @@
   }
   const schedule = () => { if (on && !raf) raf = requestAnimationFrame(paint); };
   function onScroll() {
+    lastScroll = performance.now();
+    if (rescanTimer) dirty = true;
     hoverIdx = -1;
     painted = [];
     schedule();
@@ -787,7 +790,13 @@
     ctl.append(badge, gear);
     document.documentElement.append(st, layer, ctl);
     collect(); schedule();
-    obs = new MutationObserver(muts => { if (muts.some(m => !ours(m.target))) { dirty = true; schedule(); } });
+    obs = new MutationObserver(muts => { if (!muts.some(m => !ours(m.target))) return;
+      if (performance.now() - lastScroll < 150) {
+        dirty = true;
+        schedule();
+      } else if (!rescanTimer) {
+        rescanTimer = setTimeout(() => { dirty = true; schedule(); }, 150);
+      } });
     // No <html>: sobrevive à troca do <body> por apps que remontam a página.
     obs.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     addEventListener('scroll', onScroll, { capture: true, passive: true });
@@ -796,7 +805,7 @@
   }
   function disable() {
     if (!on) return; on = false;
-    obs && obs.disconnect(); obs = null; cancelAnimationFrame(raf); raf = 0; dirty = false; painted = [];
+    obs && obs.disconnect(); obs = null; clearTimeout(rescanTimer); rescanTimer = 0; lastScroll = -Infinity; cancelAnimationFrame(raf); raf = 0; dirty = false; painted = [];
     removeEventListener('scroll', onScroll, { capture: true }); removeEventListener('resize', schedule); removeEventListener('mousemove', onMove);
     closePanel(false); layer && layer.remove(); ctl && ctl.remove(); layer = ctl = badge = gear = blurAd = null;
     document.getElementById('pv-style')?.remove(); ranges = []; els = [];
